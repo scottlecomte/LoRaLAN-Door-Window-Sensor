@@ -1,0 +1,8 @@
+secrets.py
+backup/
+.venv
+__pycache__/
+*.pyc
+*.mpy
+.DS_Store
+*.bak*

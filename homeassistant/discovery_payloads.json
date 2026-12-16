@@ -1,0 +1,142 @@
+[
+  {
+    "topic": "homeassistant/binary_sensor/door_window_test_door/config",
+    "retain": true,
+    "payload": {
+      "name": "Door",
+      "unique_id": "door_window_test_door",
+      "object_id": "door_window_test_door",
+      "default_entity_id": "binary_sensor.door_window_test_door",
+      "state_topic": "loralan/door_window_test/sensor/state",
+      "payload_on": "open",
+      "payload_off": "closed",
+      "device_class": "door",
+      "expire_after": 25200,
+      "json_attributes_topic": "loralan/door_window_test/status",
+      "device": {
+        "identifiers": [
+          "door_window_test",
+          "loralan_node18"
+        ],
+        "name": "Door/Window Test Sensor",
+        "manufacturer": "LoRaLAN",
+        "model": "LoRaLAN Door/Window Sensor"
+      },
+      "qos": 0,
+      "availability_topic": "loralan/door_window_test/status/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  },
+  {
+    "topic": "homeassistant/sensor/door_window_test_last_change/config",
+    "retain": true,
+    "payload": {
+      "name": "Last change",
+      "unique_id": "door_window_test_last_change",
+      "object_id": "door_window_test_last_change",
+      "default_entity_id": "sensor.door_window_test_last_change",
+      "state_topic": "loralan/door_window_test/sensor/last_change",
+      "expire_after": 25200,
+      "device": {
+        "identifiers": [
+          "door_window_test",
+          "loralan_node18"
+        ],
+        "name": "Door/Window Test Sensor",
+        "manufacturer": "LoRaLAN",
+        "model": "LoRaLAN Door/Window Sensor"
+      },
+      "qos": 0,
+      "availability_topic": "loralan/door_window_test/status/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline",
+      "device_class": "timestamp"
+    }
+  },
+  {
+    "topic": "homeassistant/sensor/door_window_test_last_seen/config",
+    "retain": true,
+    "payload": {
+      "name": "Last seen",
+      "unique_id": "door_window_test_last_seen",
+      "object_id": "door_window_test_last_seen",
+      "default_entity_id": "sensor.door_window_test_last_seen",
+      "state_topic": "loralan/door_window_test/status/last_seen",
+      "expire_after": 25200,
+      "device": {
+        "identifiers": [
+          "door_window_test",
+          "loralan_node18"
+        ],
+        "name": "Door/Window Test Sensor",
+        "manufacturer": "LoRaLAN",
+        "model": "LoRaLAN Door/Window Sensor"
+      },
+      "qos": 0,
+      "availability_topic": "loralan/door_window_test/status/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline",
+      "device_class": "timestamp",
+      "entity_category": "diagnostic"
+    }
+  },
+  {
+    "topic": "homeassistant/sensor/door_window_test_rssi/config",
+    "retain": true,
+    "payload": {
+      "name": "RSSI",
+      "unique_id": "door_window_test_rssi",
+      "object_id": "door_window_test_rssi",
+      "default_entity_id": "sensor.door_window_test_rssi",
+      "state_topic": "loralan/door_window_test/status/rssi",
+      "expire_after": 25200,
+      "device": {
+        "identifiers": [
+          "door_window_test",
+          "loralan_node18"
+        ],
+        "name": "Door/Window Test Sensor",
+        "manufacturer": "LoRaLAN",
+        "model": "LoRaLAN Door/Window Sensor"
+      },
+      "qos": 0,
+      "availability_topic": "loralan/door_window_test/status/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline",
+      "unit_of_measurement": "dBm",
+      "device_class": "signal_strength",
+      "state_class": "measurement",
+      "entity_category": "diagnostic"
+    }
+  },
+  {
+    "topic": "homeassistant/sensor/door_window_test_snr/config",
+    "retain": true,
+    "payload": {
+      "name": "SNR",
+      "unique_id": "door_window_test_snr",
+      "object_id": "door_window_test_snr",
+      "default_entity_id": "sensor.door_window_test_snr",
+      "state_topic": "loralan/door_window_test/status/snr",
+      "expire_after": 25200,
+      "device": {
+        "identifiers": [
+          "door_window_test",
+          "loralan_node18"
+        ],
+        "name": "Door/Window Test Sensor",
+        "manufacturer": "LoRaLAN",
+        "model": "LoRaLAN Door/Window Sensor"
+      },
+      "qos": 0,
+      "availability_topic": "loralan/door_window_test/status/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline",
+      "unit_of_measurement": "dB",
+      "state_class": "measurement",
+      "entity_category": "diagnostic",
+      "icon": "mdi:radio-tower"
+    }
+  }
+]

@@ -1,0 +1,23 @@
+# DRAFT (not applied). Manual MQTT binary_sensor for the door/window test sensor (node 18).
+# Normally you do NOT need this if your gateway-side Node-RED flow publishes MQTT discovery
+# for the same entity (that flow is not included in this repo). Use this only if you prefer YAML in configuration.yaml (then leave the
+# "discovery on start" inject off, or HA will create a duplicate). Same topics either way.
+mqtt:
+  binary_sensor:
+    - name: "Door/Window Test Door"
+      unique_id: door_window_test_door
+      state_topic: "loralan/door_window_test/sensor/state"
+      payload_on: "open"
+      payload_off: "closed"
+      device_class: door
+      expire_after: 25200            # 7 h; firmware heartbeat is 6 h
+      availability:
+        - topic: "loralan/door_window_test/status/availability"
+          payload_available: "online"
+          payload_not_available: "offline"
+      json_attributes_topic: "loralan/door_window_test/status"
+      device:
+        identifiers: ["door_window_test", "loralan_node18"]
+        name: "Door/Window Test Sensor"
+        manufacturer: "LoRaLAN"
+        model: "LoRaLAN Door/Window Sensor"
