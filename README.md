@@ -80,7 +80,7 @@ DIO2 drives TXEN on the module (`SetDIO2AsRfSwitchCtrl`); the TCXO is powered fr
 | `DEBUG_AWAKE_ON_VBUS` | True | awake debug loop whenever GPIO4 (VBUS_DET) is high, i.e. on USB |
 | `BOOT_GRACE_S` | 8 | cold-boot window to hit Ctrl-C for the REPL |
 
-## Flashing with Thonny (not done yet; needs Scott's OK)
+## Flashing with Thonny
 
 The board already runs MicroPython (ESP32-S3). **Do not** re-flash the interpreter; only copy files.
 
@@ -92,42 +92,14 @@ The board already runs MicroPython (ESP32-S3). **Do not** re-flash the interpret
    Deep sleep drops native USB, so on battery the REPL disappears. To get in again: unplug/replug USB or press RESET and hit **Ctrl-C within 8 s**.
    From the REPL: `import main; main.start()` runs the node.
 
-## Bench test with TX off (safe, no transmission)
-
-Set `TX_ENABLED = False` in `config.py` (or in `secrets.py`), flash as above. On USB the console shows:
-
-```
-=== door/window sensor DEBUG (awake) node=18 gw=5 wake=boot ===
-TX_ENABLED = False  freq = 915.0 MHz  tcxo_mv = 1800
-radio init OK (E22-900M22S standby/RX, TX OFF)
-reed: open (pin=1, closed level=0)
-TX disabled, would send Heartbeat -> gw 5: {"type":"Heartbeat","node":18,"state":"open","boot":true}
-TX disabled, would send Door -> gw 5: {"type":"Door","node":18,"state":"open"}
-reed: open -> closed (pin=0)          <- bring the magnet near SW3
-TX disabled, would send Door -> gw 5: {"type":"Door","node":18,"state":"closed"}
-reed: closed -> open (pin=1)          <- take it away
-...
-RX heard to=.. from=.. id=.. flags=0x.. rssi=.. snr=.. len=..   <- any LoRaLAN frame in range (never ACKed)
-alive: reed=open pin=1                <- every 10 s
-```
-
-This proves: radio/TCXO init, reed polarity and debounce, the exact JSON, and that the receive path hears the other nodes (so antenna and frequency are sane). Flip `TX_ENABLED = True` (the default) to transmit; then watch `loralan/gateway5/rx` for `from 18` and the ACK in the console (`ACKed`).
-
 ## Notes and caveats
 
 - **Antenna / J3 / R14:** this E22-900M22S is the IPEX variant and the antenna is on the module's own jack. The board still has R14 populated with J3 empty; the design docs say J3/R14 should be DNP when an IPEX-equipped module is used, so there may be a short unterminated stub (slight loss/mismatch). Harmless for bring-up; remove R14 for the final build.
 - **Frequency calibration:** the garage board's crystal ran ~45 kHz high. If this one shows poor RSSI/SNR or a large offset against the gateway, tune `RF95_FREQ` (e.g. 915.0 +/- 0.045).
 - **TCXO:** the module's TCXO is fed from DIO3 at 1.8 V. If radio init fails with a TCXO/calibration error, try `TCXO_MV = 0` (XTAL).
 - **VBUS_DET (GPIO4):** the USB-powered auto-debug mode assumes GPIO4 reads high on USB. Not verified on hardware. If it misbehaves set `DEBUG_AWAKE = True` or `DEBUG_AWAKE_ON_VBUS = False` in `secrets.py`.
-- **Heartbeat timer:** uses the RTC clock; a Thonny clock sync can step it, which only causes an early heartbeat.
 - **Debug mode airtime:** with TX on, the awake USB debug loop sends a Heartbeat every `DEBUG_HEARTBEAT_S` (60 s), so a bench unit on USB reports often. Fine for testing.
-- **Battery:** the sensor does not read the battery in Phase 1.
 
-## Tests
-
-```
-cd firmware && python3 -m unittest tests.test_door -v     # 12 host tests, mocked machine/esp32/lora
-```
 
 ## Home Assistant drafts
 
@@ -135,48 +107,3 @@ See `homeassistant/`. The Node-RED flow that turns gateway frames into these MQT
 
 - Retained topics: `loralan/door_window_test/sensor/state` (`open`/`closed`), `.../sensor/last_change`, `.../status/{node,type,state,boot,rssi,snr,packet_id,timestamp,last_seen,availability}`, `.../status` (JSON).
 - HA: discovery creates `binary_sensor.door_window_test_door` (device class door, ON = open) plus last change / last seen / RSSI / SNR sensors. Heartbeats re-publish the state, so `expire_after` 7 h is safe with the 6 h heartbeat.
-
-### 2026-12-13: USB-removal fix (battery drained flat in ~2 days)
-The USB debug loop is `while True`, and USB power was only checked when the node booted or woke. Unplug USB without a reset and it
-stayed awake with the radio in receive (about 20 mA) and heartbeated every 60 s, until the cell was flat. Fixes in `main.py`:
-- `debug_loop` re-checks `debug_active()` each pass. After `USB_GONE_PASSES` (3) passes without VBUS it sends one last heartbeat (`vbus=0`),
-  puts the SX1262 to sleep and deep sleeps (`battery_sleep`: EXT1 reed wake plus the next 6 h heartbeat timer).
-- Ctrl-C or an exception on battery now deep sleeps instead of stopping at the REPL. On USB it stays at the REPL, but `repl_guard()` starts a
-  3 s timer that deep sleeps once USB has been gone for 3 polls, so a node left at the REPL can't sit awake on battery either.
-- No hardware watchdog: a WDT can't be stopped once started and its behavior across deep sleep on the S3 is not worth the risk.
-
-### 2026-12-13: reed wake switched from EXT1 to EXT0
-Tested on battery after the USB-removal fix: wake on door open -> closed worked, but closed -> open never woke the node (also not after a reset
-while closed). EXT1 powers the RTC peripherals down in deep sleep. `arm_sleep` now arms `esp32.wake_on_ext0` (RTC IO stays powered) for the
-opposite level, with EXT1 disarmed; `REED_WAKE = "ext1"` restores the old behavior. The 6 h timer wake is unchanged. Optional
-`CLOSED_POLL_S` (default 0 = off) also wakes a closed node that often to re-read the reed, as a fallback. MicroPython has no API for the
-RTC-domain pull-up, so the 4.7 M external R9 is still the only pull (if EXT0 is not enough, lower R9 to about 1 M).
-These two settings are only read with `getattr` defaults, so the board's `config.py` did not need to be re-flashed.
-
-
-### 2026-12-16: reed RTC pull-down cleared before deep sleep (closed -> open never woke)
-Meter on battery: awake with the magnet away, GPIO2 reads 3.04 V; after deep sleep while closed and the magnet removed, it reads 0.06 V.
-Cause, from the ESP-IDF sources (v5.5.x, the IDF MicroPython builds against):
-- On the ESP32-S3 the RTC IO pads have their own pull bits, separate from the digital GPIO pulls (soc_caps.h:
-  SOC_GPIO_SUPPORT_RTC_INDEPENDENT). Pin(pull=...) only touches the digital pulls.
-- esp_sleep_enable_ext0_wakeup + sleep entry runs ext0_wakeup_prepare(), which switches the wake pad to the RTC function
-  (rtcio_hal_function_select(rtc, RTCIO_LL_FUNC_RTC)), so in deep sleep the RTC pull bits drive the pad.
-- The reset default for GPIO2's RTC pad is pull-down ON (rtc_io_reg.h: RTC_IO_TOUCH_PAD2_RDE default 1, RUE default 0).
-  A ~45 k pull-down beats the ~820 k external pull-up (4.7 M R9 || 1 M), so the pin sits near 0 V while asleep.
-  (GPIO1, the moisture nodes' probe pin, defaults to pull-up instead, which is why those nodes don't show this.)
-
-Fix in main.py: just before deepsleep(), reed_sleep_pulls() unholds GPIO2, clears the RTC pull-down bit (and the RTC pull-up bit)
-in RTC_IO_TOUCH_PAD2_REG (0x6000848C, bit 28 RDE, bit 27 RUE) with machine.mem32, then holds the pad as an input with no pull.
-release_holds() releases the GPIO2 hold on every boot/wake before the reed is read. Applied on the normal sleep path (arm_sleep)
-and the battery error fallback. EXT0 arming, radio pin holds, the USB debug loop and heartbeat are unchanged.
-REED_SLEEP_RTC_PULLUP = True (config.py or secrets.py, default False) turns the RTC pull-up on during sleep instead, as a fallback
-if the external pull-up proves too weak/noisy; it costs about 70 uA for as long as the door is closed (3.3 V / ~45 k through the reed).
-
-Bench check after flashing (battery, USB unplugged): reset with the magnet close, let it sleep (LED off), measure GPIO2 to GND with the
-magnet away: expect about 3 V (was 0.06 V). Then move the magnet away and back and confirm both Door reports reach Home Assistant.
-
-Verified on battery (2026-12-16, node 18, flashed 12:17 PM CT): Home Assistant received every change in both directions.
-- With the hand-added 1 M across R9: boot closed 12:16:56 PM CT, open 12:17:02, closed 12:18:02, open 12:18:42.
-- With the 1 M disconnected (stock R9 4.7 M only): boot open 12:25:33 PM CT, closed 12:26:11, open 12:27:03, closed 12:27:20.
-  Scott confirmed it works. The 1 M bodge is not needed; the stock 4.7 M pull-up is enough once the RTC pull-down is off in sleep.
-- Next board revision: consider R9 = 1 M for more margin against leakage and noise (costs about 3 uA while closed).
